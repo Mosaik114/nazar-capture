@@ -9,11 +9,10 @@ internal readonly record struct HotkeyChord(uint Modifiers, int Key)
 /// <summary>
 /// The text form of a hotkey (<c>Shift+Alt+4</c>, <c>Strg+Leertaste</c>, <c>Druck</c>), the same rules as the host's
 /// <c>src/hotkey.rs</c>: tokens separated by <c>+</c>, case and spaces ignored, German and English names. A hotkey
-/// needs Ctrl, Alt or Win; Shift alone is not enough (Shift+A would swallow every capital A). Keys that type nothing
-/// and steer nothing are the exception and may stand alone: Print (the screenshot key Windows users know), Pause,
-/// Scroll Lock and F13–F24 (what macro pads and programmable mice send). Navigation keys such as Page Up need a
-/// modifier like letters do. Enter, Tab, Backspace and Esc stay out, and so do punctuation keys, whose virtual keys
-/// move between keyboard layouts. The shared cases in <c>contract/contract.json</c> (<c>hotkeys.cases</c>) keep both
+/// made of a key that types (letters, digits, Space, the number pad) needs Ctrl, Alt or Win; Shift alone is not
+/// enough (Shift+A would swallow every capital A). Every other key may stand alone: Print (the screenshot key Windows
+/// users know), Pause, Scroll Lock, F1–F24, the navigation keys, Insert and Delete. Enter, Tab, Backspace and Esc stay
+/// out, and so do punctuation keys, whose virtual keys move between keyboard layouts. The shared cases in <c>contract/contract.json</c> (<c>hotkeys.cases</c>) keep both
 /// parsers alike.
 /// </summary>
 internal static class HotkeyText
@@ -97,8 +96,22 @@ internal static class HotkeyText
         ["↓"] = "Down",
     };
 
-    /// <summary>Whether <paramref name="key"/> may be a hotkey without Ctrl, Alt or Win (it types and steers nothing).</summary>
-    public static bool StandsAlone(int key) => key is VkSnapshot or VkPause or VkScroll or (>= VkF13 and <= VkF1 + 23);
+    /// <summary>
+    /// Whether <paramref name="key"/> may be a hotkey without Ctrl, Alt or Win: every key that types no character.
+    /// Letters, digits, the space bar and the number pad type, so alone (or with Shift) they would swallow text.
+    /// </summary>
+    public static bool StandsAlone(int key) => !Types(key);
+
+    /// <summary>Whether <paramref name="key"/> types a character: letters, digits, Space and the number pad.</summary>
+    static bool Types(int key) => key is >= 'A' and <= 'Z' or >= '0' and <= '9' or VkSpace or (>= VkNumpad0 and <= VkDivide);
+
+    /// <summary>
+    /// Whether a hotkey taken alone steals a key other programs use (F1–F12, the navigation keys, Insert, Delete):
+    /// allowed, but the settings say so. Print, Pause, Scroll Lock and F13–F24 do nothing elsewhere.
+    /// </summary>
+    public static bool StealsKey(HotkeyChord chord) =>
+        (chord.Modifiers & ~HotkeyChord.Shift) == 0 && !Types(chord.Key)
+        && chord.Key is not (VkSnapshot or VkPause or VkScroll) and not (>= VkF13 and <= VkF1 + 23);
 
     /// <summary>Parses <paramref name="text"/>; on failure <paramref name="problem"/> says why.</summary>
     public static bool TryParse(string? text, out HotkeyChord chord, out Problem problem)
@@ -279,9 +292,16 @@ internal sealed class HotkeyRecorder
     /// <summary>The recorded text after <see cref="Outcome.Done"/>.</summary>
     public string Result { get; private set; } = "";
 
+    /// <summary>
+    /// Modifiers seen going down and not yet up. Some keyboard tools and remote sessions deliver the modifier's own
+    /// press while <see cref="Keyboard.Modifiers"/> still reads it as up; then the press itself still counts.
+    /// </summary>
+    uint pressed;
+
     public void Reset()
     {
         Held = 0;
+        pressed = 0;
         Result = "";
     }
 
@@ -299,17 +319,23 @@ internal sealed class HotkeyRecorder
     /// <summary>A key went down (<paramref name="key"/> already resolved from Key.System) with these modifiers.</summary>
     public Outcome Press(Key key, ModifierKeys modifiers)
     {
-        Held = Bits(modifiers) | ModifierOf(key);
+        pressed |= ModifierOf(key);
+        Held = Bits(modifiers) | pressed;
         if (ModifierOf(key) != 0) return Outcome.Pending;
         if (key == Key.Escape && Held == 0) return Outcome.Cancel;
         int vk = KeyInterop.VirtualKeyFromKey(key);
         if (HotkeyText.KeyName(vk).Length == 0) return Outcome.Unsupported;
         Result = HotkeyText.Format(new HotkeyChord(Held, vk));
+        pressed = 0;   // the combination is complete; a release that never comes must not carry over
         return Outcome.Done;
     }
 
     /// <summary>A key went up: a released modifier is no longer held.</summary>
-    public void Release(Key key, ModifierKeys modifiers) => Held = Bits(modifiers) & ~ModifierOf(key);
+    public void Release(Key key, ModifierKeys modifiers)
+    {
+        pressed &= ~ModifierOf(key);
+        Held = (Bits(modifiers) | pressed) & ~ModifierOf(key);
+    }
 
     static uint Bits(ModifierKeys modifiers) =>
         ((modifiers & ModifierKeys.Control) != 0 ? HotkeyChord.Control : 0)

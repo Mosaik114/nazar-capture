@@ -31,7 +31,7 @@ use std::str::FromStr;
 
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN, VK_ADD, VK_DECIMAL, VK_DELETE, VK_DIVIDE, VK_DOWN,
-    VK_END, VK_F1, VK_F13, VK_HOME, VK_INSERT, VK_LEFT, VK_MULTIPLY, VK_NEXT, VK_NUMPAD0, VK_PAUSE,
+    VK_END, VK_F1, VK_HOME, VK_INSERT, VK_LEFT, VK_MULTIPLY, VK_NEXT, VK_NUMPAD0, VK_PAUSE,
     VK_PRIOR, VK_RIGHT, VK_SCROLL, VK_SNAPSHOT, VK_SPACE, VK_SUBTRACT, VK_UP,
 };
 
@@ -193,12 +193,17 @@ impl Hotkey {
     }
 }
 
-/// Whether `key` may be a hotkey without Ctrl, Alt or Win: Print, Pause, Scroll Lock and
-/// `F13`–`F24` type nothing and steer nothing in other programs. Navigation keys such as
-/// Page Up do, so they need a modifier like letters do.
+/// Whether `key` may be a hotkey without Ctrl, Alt or Win: every key that types no
+/// character. Letters, digits, Space and the number pad type, so alone (or with Shift) they
+/// would swallow text; F1–F24, Print, Pause, Scroll Lock, the navigation keys, Insert and
+/// Delete may stand alone.
 const fn stands_alone(key: u16) -> bool {
-    matches!(key, VK_SNAPSHOT | VK_PAUSE | VK_SCROLL)
-        || (key >= VK_F13 && key < VK_F1 + MAX_FUNCTION_KEY)
+    !types(key)
+}
+
+/// Whether `key` types a character: letters, digits, Space and the number pad.
+const fn types(key: u16) -> bool {
+    matches!(key, 0x30..=0x39 | 0x41..=0x5A | VK_SPACE) || (key >= VK_NUMPAD0 && key <= VK_DIVIDE)
 }
 
 /// The key-cap label of a virtual key that [`parse_key`] produces.
@@ -443,7 +448,6 @@ mod tests {
             ("Alt", E::MissingKey),
             ("A", E::MissingModifier),
             ("Shift+A", E::ShiftOnly),
-            ("Umschalt+F5", E::ShiftOnly),
             ("Shift+Space", E::ShiftOnly),
             ("Space", E::MissingModifier),
             ("Alt+Ä", E::UnknownKey),
@@ -451,7 +455,7 @@ mod tests {
             ("Alt+-", E::UnknownKey),
             ("Win", E::MissingKey),
             ("Win+Windows+4", E::DuplicateModifier),
-            ("Shift+Einfg", E::ShiftOnly),
+            ("Shift+Num5", E::ShiftOnly),
             ("Num5", E::MissingModifier),
             ("Alt+Num", E::UnknownKey),
             ("Alt+Num10", E::UnknownKey),
@@ -544,10 +548,20 @@ mod tests {
                 assert_eq!(text.parse(), Ok(key(MOD_ALT, code)), "{text:?}");
             }
         }
-        for text in ["PageUp", "Bild↑", "Pos1", "Entf", "Left"] {
-            assert_eq!(text.parse::<Hotkey>(), Err(ParseHotkeyError::MissingModifier), "{text:?}");
+        for (text, code) in [
+            ("PageUp", VK_PRIOR),
+            ("Bild↑", VK_PRIOR),
+            ("Pos1", VK_HOME),
+            ("Entf", VK_DELETE),
+            ("Left", VK_LEFT),
+        ] {
+            assert_eq!(
+                text.parse(),
+                Ok(key(0, code)),
+                "{text:?} types nothing, so it may stand alone"
+            );
         }
-        assert_eq!("Shift+PageUp".parse::<Hotkey>(), Err(ParseHotkeyError::ShiftOnly));
+        assert_eq!("Shift+PageUp".parse(), Ok(key(MOD_SHIFT, VK_PRIOR)));
         assert_eq!("Strg+Umschalt+Bild↓".parse(), Ok(key(MOD_CONTROL | MOD_SHIFT, VK_NEXT)));
     }
 
@@ -561,8 +575,17 @@ mod tests {
             assert_eq!(format!("F{n}").parse(), Ok(key(0, VK_F1 + n - 1)), "F{n}");
             assert_eq!(format!("Shift+F{n}").parse(), Ok(key(MOD_SHIFT, VK_F1 + n - 1)), "F{n}");
         }
-        assert_eq!("F12".parse::<Hotkey>(), Err(ParseHotkeyError::MissingModifier));
-        assert_eq!("Shift+F12".parse::<Hotkey>(), Err(ParseHotkeyError::ShiftOnly));
+        for n in 1..=12u16 {
+            assert_eq!(format!("F{n}").parse(), Ok(key(0, VK_F1 + n - 1)), "F{n}");
+        }
+        assert_eq!("Shift+F12".parse(), Ok(key(MOD_SHIFT, VK_F1 + 11)));
+        for text in ["A", "4", "Space", "Num5", "NumAdd"] {
+            assert_eq!(
+                text.parse::<Hotkey>(),
+                Err(ParseHotkeyError::MissingModifier),
+                "{text:?} types"
+            );
+        }
     }
 
     #[test]

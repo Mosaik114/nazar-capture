@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.9] - 2026-12-08
+
+Every key that types nothing can be a shortcut on its own now: F5, Bild ↑, Pos1, Entf, the arrows.
+
+### Changed
+- **Shortcuts without Strg, Alt or Win.** Only keys that type a character still need one: letters, digits, the space
+  bar and the number pad, which would otherwise swallow text. Every other key may stand alone or with Shift:
+  F1–F24, Page Up and Page Down (*Bild ↑*, *Bild ↓*), Home (*Pos1*), End (*Ende*), Insert (*Einfg*), Delete (*Entf*),
+  the arrows, Print, Pause and Scroll Lock. Before, the settings window refused Bild ↑ or F9 alone with "Dazu gehört
+  Strg, Alt oder Win", so someone who wanted a single key could not record one. A key that other programs use
+  (F1–F12, the navigation keys, Insert, Delete) shows a note under the shortcut: it then no longer reaches them.
+  Both parsers and the shared cases in `contract/contract.json` follow the new rule.
+
+### Fixed
+- **A modifier Windows does not report still counts while recording.** Some keyboard tools and remote sessions deliver
+  the press of Strg, Alt or Win while `Keyboard.Modifiers` still reads it as up; the recording then took Strg+K as K
+  and refused it. The recorder now also counts the modifier presses it saw itself until their release.
+
 ## [1.1.8] - 2026-11-27
 
 Page Up, Home, the arrows and the other navigation keys can be a shortcut now.
@@ -304,7 +322,8 @@ First public release as a standalone project.
   repository on 2026-11-12 (tag [`original-import`](https://github.com/Mosaik114/nazar-capture/tree/original-import)),
   so the whole 1.0.0 restructuring can be read as a before/after diff.
 
-[Unreleased]: https://github.com/Mosaik114/nazar-capture/compare/v1.1.8...HEAD
+[Unreleased]: https://github.com/Mosaik114/nazar-capture/compare/v1.1.9...HEAD
+[1.1.9]: https://github.com/Mosaik114/nazar-capture/releases/tag/v1.1.9
 [1.1.8]: https://github.com/Mosaik114/nazar-capture/releases/tag/v1.1.8
 [1.1.7]: https://github.com/Mosaik114/nazar-capture/releases/tag/v1.1.7
 [1.1.6]: https://github.com/Mosaik114/nazar-capture/releases/tag/v1.1.6

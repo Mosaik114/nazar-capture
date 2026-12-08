@@ -1,4 +1,4 @@
-namespace NazarCapture.Engine.Core;
+﻿namespace NazarCapture.Engine.Core;
 
 /// <summary>
 /// Every text the user can see, in the interface language (<see cref="Localizer"/>): the members read the current
@@ -274,6 +274,7 @@ static class UiText
         public static string Taken => T("hotkeys.taken");
         public static string TakenRetrying => T("hotkeys.taken_retrying");
         public static string PrintHint => T("hotkeys.print_hint");
+        public static string StealsKey => T("hotkeys.steals_key");
     }
 
     /// <summary>Key-cap names that differ between languages (letters, digits, F keys, Alt and Win do not).</summary>

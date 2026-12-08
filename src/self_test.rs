@@ -26,13 +26,15 @@ pub const HOTKEY_CASES: &[(&str, Option<(u32, u16)>)] = &[
     ("Win+Shift+S", Some((12, 83))),
     ("Strg+Num5", Some((2, 101))),
     ("Alt+Einfg", Some((1, 45))),
-    ("Shift+Einfg", None),
+    ("Shift+Einfg", Some((4, 45))),
     ("Num5", None),
     ("Strg+Bild↑", Some((2, 33))),
     ("Alt+Pos1", Some((1, 36))),
     ("Rollen", Some((0, 145))),
     ("F13", Some((0, 124))),
-    ("PageUp", None),
+    ("PageUp", Some((0, 33))),
+    ("F5", Some((0, 116))),
+    ("A", None),
     ("Alt+Enter", None),
 ];
 

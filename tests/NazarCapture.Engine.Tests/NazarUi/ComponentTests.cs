@@ -180,8 +180,13 @@ public sealed class ComponentTests : IDisposable
     [InlineData("Ctrl+PageUp", true, "None")]
     [InlineData("Rollen", true, "None")]
     [InlineData("F13", true, "None")]
-    [InlineData("PageUp", false, "MissingModifier")]
-    [InlineData("Shift+Bild↑", false, "ShiftOnly")]
+    [InlineData("PageUp", true, "None")]
+    [InlineData("Shift+Bild↑", true, "None")]
+    [InlineData("F5", true, "None")]
+    [InlineData("Entf", true, "None")]
+    [InlineData("Leertaste", false, "MissingModifier")]
+    [InlineData("Num5", false, "MissingModifier")]
+    [InlineData("Shift+7", false, "ShiftOnly")]
     [InlineData("Alt+Enter", false, "UnknownKey")]
     [InlineData("Shift+A", false, "ShiftOnly")]
     [InlineData("A", false, "MissingModifier")]
@@ -223,6 +228,20 @@ public sealed class ComponentTests : IDisposable
     }
 
     [Fact]
+    public void RecorderCountsAModifierWhoseStateWindowsDoesNotReport()
+    {
+        var recorder = new HotkeyRecorder();
+        // The Ctrl press arrives, but Keyboard.Modifiers reads None (keyboard tools, remote sessions).
+        Assert.Equal(HotkeyRecorder.Outcome.Pending, recorder.Press(System.Windows.Input.Key.LeftCtrl, ModifierKeys.None));
+        Assert.Equal(HotkeyRecorder.Outcome.Done, recorder.Press(System.Windows.Input.Key.K, ModifierKeys.None));
+        Assert.Equal("Ctrl+K", recorder.Result);
+        // Once Ctrl is released, it no longer counts.
+        recorder.Release(System.Windows.Input.Key.LeftCtrl, ModifierKeys.None);
+        Assert.Equal(HotkeyRecorder.Outcome.Done, recorder.Press(System.Windows.Input.Key.F5, ModifierKeys.None));
+        Assert.Equal("F5", recorder.Result);
+    }
+
+    [Fact]
     public void RecorderTakesNavigationKeys()
     {
         var recorder = new HotkeyRecorder();
@@ -240,14 +259,23 @@ public sealed class ComponentTests : IDisposable
             Assert.Equal("Ctrl+" + name, recorder.Result);
             Assert.True(HotkeyText.TryParse(recorder.Result, out _, out _));
         }
-        // Alone, Page Up is recorded but refused by the check, which says a modifier is missing.
+        // Alone, Page Up types nothing and is taken; the settings warn that it then misses in other programs.
         Assert.Equal(HotkeyRecorder.Outcome.Done, recorder.Press(System.Windows.Input.Key.PageUp, ModifierKeys.None));
+        Assert.True(HotkeyText.TryParse(recorder.Result, out var pageUp, out _));
+        Assert.True(HotkeyText.StealsKey(pageUp));
+        // A letter alone would swallow typing: recorded, but refused by the check.
+        Assert.Equal(HotkeyRecorder.Outcome.Done, recorder.Press(System.Windows.Input.Key.Q, ModifierKeys.None));
         Assert.False(HotkeyText.TryParse(recorder.Result, out _, out var problem));
         Assert.Equal(HotkeyText.Problem.MissingModifier, problem);
         Assert.Equal(HotkeyRecorder.Outcome.Done, recorder.Press(System.Windows.Input.Key.Scroll, ModifierKeys.None));
         Assert.Equal("ScrollLock", recorder.Result);
         Assert.Equal(HotkeyRecorder.Outcome.Done, recorder.Press(System.Windows.Input.Key.F13, ModifierKeys.None));
-        Assert.True(HotkeyText.TryParse(recorder.Result, out _, out _));
+        Assert.True(HotkeyText.TryParse(recorder.Result, out var f13, out _));
+        Assert.False(HotkeyText.StealsKey(f13));
+        Assert.True(HotkeyText.TryParse("Druck", out var print, out _));
+        Assert.False(HotkeyText.StealsKey(print));
+        Assert.True(HotkeyText.TryParse("Strg+F5", out var ctrlF5, out _));
+        Assert.False(HotkeyText.StealsKey(ctrlF5));
     }
 
     [Fact]

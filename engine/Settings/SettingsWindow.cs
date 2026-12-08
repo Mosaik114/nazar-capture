@@ -352,8 +352,10 @@ internal sealed class SettingsWindow : NazarWindow
     static void ShowHint(SettingRow row, string combo, bool missing)
     {
         if (missing) { row.ShowStatus(UiText.Hotkeys.TakenRetrying, Status.Warning); return; }
-        bool printAlone = HotkeyText.TryParse(combo, out var chord, out _) && chord.Key == 0x2C && (chord.Modifiers & ~HotkeyChord.Shift) == 0;
-        row.ShowStatus(printAlone ? UiText.Hotkeys.PrintHint : "", Status.None);
+        bool parsed = HotkeyText.TryParse(combo, out var chord, out _);
+        bool printAlone = parsed && chord.Key == 0x2C && (chord.Modifiers & ~HotkeyChord.Shift) == 0;
+        string hint = printAlone ? UiText.Hotkeys.PrintHint : parsed && HotkeyText.StealsKey(chord) ? UiText.Hotkeys.StealsKey : "";
+        row.ShowStatus(hint, Status.None);
     }
 
     // ---------------------------------------------------------- changes
