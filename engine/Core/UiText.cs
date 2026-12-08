@@ -1,4 +1,4 @@
-﻿namespace NazarCapture.Engine.Core;
+namespace NazarCapture.Engine.Core;
 
 /// <summary>
 /// Every text the user can see, in the interface language (<see cref="Localizer"/>): the members read the current
