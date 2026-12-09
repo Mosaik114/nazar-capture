@@ -70,7 +70,7 @@ If you have five minutes, this is what the project shows:
 | **Shipping:** an Inno Setup installer and a ZIP, each with its SHA-256, built and smoke-tested in CI; a one-click in-app update that installs the setup silently, only with a matching checksum | [Releases](https://github.com/Mosaik114/nazar-capture/releases), [changelog](CHANGELOG.md) |
 
 Built by **Mazgin A. Ahmad**, business informatics student at Kiel University (CAU) ·
-[GitHub profile](https://github.com/Mosaik114) · sister project: [Hams Dictate](https://github.com/Mosaik114/hams-bachelorprojekt)
+[GitHub profile](https://github.com/Mosaik114) · sister project: [Hams Dictate](https://github.com/Mosaik114/hams)
 
 ## Install
 
